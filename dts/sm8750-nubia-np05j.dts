@@ -11,10 +11,11 @@
 #include "sm8750.dtsi"
 
 /*
- * Follow sm8750-lenovo-elden.dts for the SoC include.
- * TODO(np05j-stock-dtb): verify PMIC models and SPMI IDs in the NP05J
- * DTBO before adding any of the MTP includes (pm8010, pm8550, pm8550ve,
- * pmd8028, pmih0108, pmk8550, pmr735d_a and sm8750-pmics).
+ * EEA 10.5.14 DTBO index 35 matches the live ro.boot.dtbo_idx.
+ * The overlay lists PMK8550, PM8550, PM8550VE, PM8550VS, PM8010,
+ * PMIH010x, PMR735D GPIO, SMB1396 and SMB1510.
+ * TODO(np05j-stock-dtb): confirm active PMIC variants and SPMI IDs
+ * in the live FDT before adding PMIC includes.
  */
 
 / {
@@ -88,17 +89,40 @@
  */
 
 /*
- * TODO(np05j-stock-dtb): identify the display panel, DSI links and power sequence.
- * &mdss { ... };
- * &mdss_dsi0 { panel { ... }; };
+ * Himax HX8874 9.06" OLED, dual DSI command mode (ctrl0/ctrl1),
+ * 2400x1504 (1200 pixels per link), DSC 1.1 at 8 bpp.
+ * Refresh rates are 60/90/120/144/165 Hz. Reset uses GPIO 98.
+ * TODO(np05j-stock-dtb): confirm panel rails, TE wiring and power sequence.
  */
 
 /*
- * TODO(np05j-stock-dtb): identify touch bus, controller, interrupt and reset.
- * Touch controller node TBD.
+ * Synaptics TCM touch ("synaptics,tcm-spi") on QUP SE4 SPI at 0xa90000
+ * (&spi4, live spi0.0), up to 10 MHz, with AVDD on L14B and VDD on L4B.
+ * Alternate Himax touch ("himax,hxcommon") shares the bus, reset GPIO 161
+ * and IRQ GPIO 162.
+ * TODO(np05j-stock-dtb): verify GPIO polarities and regulator mappings.
  */
 
 /*
- * TODO(np05j-stock-dtb): confirm fan controller, supply and cooling policy.
- * Fan node TBD.
+ * PM8550@1/qcom,fan@ef00 ("soc,fan") uses PM8550 LPG PWM
+ * ("qcom,pm8350c-pwm") channel 3 at 25 kHz, tach GPIO 183 and
+ * the pm8010m_l7 supply.
+ * TODO(np05j-stock-dtb): confirm rail constraints, tach pulses per
+ * revolution and cooling policy before describing a PWM fan.
+ */
+
+/*
+ * QUP hub I2C3 (&i2c_hub_3) hosts TFA98xx amps at 0x34/0x35 and
+ * the AW22xxx fan RGB LED controller at 0x6a.
+ * I2C4 (&i2c_hub_4) hosts dual Awinic AW8693x haptics at 0x5a/0x5b.
+ * I2C8 (&i2c_hub_8) hosts the fmtag NFC tag at 0x57.
+ * TODO(np05j-stock-dtb): confirm chip variants, supplies and reset wiring.
+ */
+
+/*
+ * Side-mounted Goodix SPI fingerprint reader, dual Hall sensors
+ * (IRQ GPIOs 65/66) and gpio_keys_nubia game switch (GPIOs 198/199).
+ * Wi-Fi and Bluetooth use WCN7861 (peach).
+ * TODO(np05j-stock-dtb): verify fingerprint SPI routing, switch and
+ * Hall polarities, and wireless power sequencing.
  */

@@ -65,7 +65,7 @@ CONFIG_USB_CONFIGFS_ACM=y
 CONFIG_USB_CONFIGFS_NCM=y
 CONFIG_USB_CONFIGFS_RNDIS=y
 
-# Type-C firmware interface
+# Type-C firmware interface. PMIC GLINK also serves the battery manager.
 CONFIG_RPMSG_QCOM_GLINK_SMEM=y
 CONFIG_TYPEC=y
 CONFIG_TYPEC_UCSI=y
@@ -87,11 +87,35 @@ CONFIG_PSTORE=y
 CONFIG_PSTORE_CONSOLE=y
 CONFIG_PSTORE_RAM=y
 
-# Input and cooling capabilities. Hardware selection belongs in the board DT.
+# Input, monitoring and thermal infrastructure
 CONFIG_INPUT_EVDEV=y
-CONFIG_KEYBOARD_GPIO=y
-CONFIG_INPUT_PM8941_PWRKEY=y
 CONFIG_HWMON=y
 CONFIG_PWM=y
-CONFIG_SENSORS_PWM_FAN=y
 CONFIG_QCOM_TSENS=y
+
+# NP05J peripherals (Linux 7.4, EEA 10.5.14 DTBO index 35 and live device)
+CONFIG_KEYBOARD_GPIO=y
+CONFIG_INPUT_PM8941_PWRKEY=y
+CONFIG_BATTERY_QCOM_BATTMGR=m
+
+# PM8550 LPG supplies the PWM. The stock "soc,fan" needs a pwm-fan binding.
+CONFIG_LEDS_QCOM_LPG=m
+CONFIG_SENSORS_PWM_FAN=y
+# Optional CONFIG_SENSORS_MAX31760=m. Stock loads it but overlay 35 has no node.
+
+# Stock exposes the LSM6DSO through the ADSP. Direct bus access is unverified.
+CONFIG_IIO=y
+CONFIG_IIO_ST_LSM6DSX=m
+CONFIG_IIO_ST_LSM6DSX_I2C=m
+CONFIG_IIO_ST_LSM6DSX_SPI=m
+
+# The SoundWire driver selects CONFIG_SND_SOC_WCD939X.
+CONFIG_SND_SOC_WCD939X_SDW=m
+CONFIG_SND_SOC_WSA884X=m
+# No generic "tfa,tfa98xx" match. Identify the exact amps before choosing a codec.
+
+# Dual Awinic AW8693x haptics (awinic,haptic_hv_l/r): no mainline driver.
+# INPUT_AW86927 only matches awinic,aw86927, so it is not enabled.
+
+# Linux 7.4 lacks drivers for Synaptics TCM SPI touch, the Himax HX8874
+# panel, AW22xxx LEDs, Goodix SPI fingerprint and the STK3A8x light sensor.

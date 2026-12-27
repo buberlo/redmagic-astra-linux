@@ -19,42 +19,44 @@ This document separates advertised specifications, facts directly verified from 
 
 ### 1.2 Verified-from-Firmware Facts
 
-Verified directly from public NP05J mirrors:
+Verified directly from public NP05J mirrors, a live read-only ADB dump, and Nubia's official EEA OTA `dtbo.img`:
 - `ygecesefa/Astroid` (`https://github.com/ygecesefa/Astroid`, commit `a2269707029f`, 2026-08-23; EU stock base `REDMAGICOS 10.5.14`, build `NP05J_3.0.0.0.0A16`, containing `boot.img`, `init_boot.img`, `vendor_boot.img`, and stock vendor file trees)
 - `ruwaid-7/orangefox_device_nubia_PQ84P01` (`https://github.com/ruwaid-7/orangefox_device_nubia_PQ84P01`, commit `bd9e0ae0bdb1`, 2026-10-27) and `jawadaboumehsen/twrp_device_nubia_PQ84P01` (`https://github.com/jawadaboumehsen/twrp_device_nubia_PQ84P01`, commit `5687bd243460`, 2026-07-22)
+- Live read-only unprivileged ADB dump (`REDMAGICOS11.0.8_NP05J_EU`, locked bootloader) + official EEA OTA `REDMAGICOS10.5.14_NP05J_EU` `dtbo.img` overlay index `35` (see `docs/np05j-live-hardware-inventory.md` for full per-subsystem breakdown)
 
 | Component / Property | Verified Value / Evidence | Source |
 | --- | --- | --- |
-| **Platform / Board Name** | `TARGET_BOARD_PLATFORM := sun`, `TARGET_BOOTLOADER_BOARD_NAME := sun`, `androidboot.hardware=qcom` | `BoardConfig.mk`, `vendor_boot` bootconfig |
+| **Platform / Board Name** | `TARGET_BOARD_PLATFORM := sun`, `TARGET_BOOTLOADER_BOARD_NAME := sun`, `androidboot.hardware=qcom`; live `ro.boot.hardware.revision=NP05JHW1.0`, `ro.boot.dtb_idx=5`, `ro.boot.dtbo_idx=35` | `BoardConfig.mk`, `vendor_boot` bootconfig; live ADB dump |
+| **Board DTBO Overlay (Index `35`)** | **Confirmed:** DTBO index `35` (of 37 entries) `"Qualcomm Technologies, Inc. SunP QRD HDK"`, `compatible = "qcom,sunp-hdk"`, `qcom,board-id = <0x1001f 0x0>`; matches live `ro.boot.dtbo_idx=35` | Live ADB dump + official EEA `10.5.14` `dtbo.img` (`sha256 f8c60a62721dc198...`) |
 | **SoC Base FDTs in `vendor_boot`** | 10 concatenated SoC base DTBs (zero board data, `qcom,board-id = <0x00 0x00>`): Kera (`0x293`), Sun (`0x26a`, 4 variants), SunP (`0x27f`, 4 variants including `SunP v2 Alt. Thermal Profile SoC` `<0x100027f 0x20000>` and `SunP v2 SoC` `<0x27f 0x20000>`), Tuna (`0x28f`) | `Astroid` `vendor_boot.img` DTB section; same 10-FDT structure in OrangeFox/TWRP `prebuilt/dtb` |
 | **Debug UART (SoC DTB)** | `chosen/stdout-path = "/soc/qcom,qupv3_1_geni_se@ac0000/qcom,qup_uart@a9c000:115200n8"` (maps to mainline `uart7`); stock `vendor_boot` disables console (`console=ttynull qcom_geni_serial.con_enabled=0`, `androidboot.serialconsole=0`) | `stock-fdt5.dts`, `vendor_boot.img` header |
-| **UFS Host Controller** | `/sys/devices/platform/soc/1d84000.ufshc` (`1d84000.ufshc`) | `recovery.fstab` (`userdata` `sysfs_path`) |
+| **UFS Host Controller** | `/sys/devices/platform/soc/1d84000.ufshc` (`1d84000.ufshc`) | `recovery.fstab` (`userdata` `sysfs_path`); live `ro.boot.boot_devices` |
 | **USB Controller** | `androidboot.usbcontroller=a600000.dwc3`; stock vendor module `dwc3-msm.ko` | `vendor_boot` bootconfig; `Astroid` `vendor_dlkm` |
-| **Display & Backlight** | `TW_FRAMERATE := 165`; backlight path `/sys/class/backlight/panel0-backlight/brightness`, max `4095`; stock vendor calibration/firmware filenames reference `HX8874_9p06_cmd_mode_panel_with_DSC` (`qdcm_calib_data_HX8874_9p06_cmd_mode_panel_with_DSC.json`, `ltm_config_HX8874_9p06_cmd_mode_panel_with_DSC.xml`, `Himax_firmware.bin`, `Himax_mpfw.bin`) | `BoardConfig.mk`; `Astroid` `stock/vendor/` file list |
+| **Display & Backlight** | **Confirmed:** DTBO node `qcom,mdss_dsi_himax_hx8874_9p06_dsc_cmd` (`HX8874_9p06_cmd_mode_panel_with_DSC`), OLED, dual-DSI cmd mode (`ctrl0+ctrl1`, `phy0+phy1`), topology `<2 2 2>`, DSC 1.1 8 bpp, `1200×1504` per controller (`2400×1504` total), `60/90/120/144/165 Hz` (live default `165 Hz`, `TW_FRAMERATE := 165`), reset GPIO 98, TE pin, DCS backlight (`/sys/class/backlight/panel0-backlight/brightness`, max `4095`); stock vendor files include `qdcm_calib_data_HX8874_9p06_cmd_mode_panel_with_DSC.json`, `ltm_config_HX8874_9p06_cmd_mode_panel_with_DSC.xml`, `Himax_firmware.bin`, `Himax_mpfw.bin` | Live ADB dump + official EEA `10.5.14` `dtbo.img` (idx 35); `BoardConfig.mk`; `Astroid` `stock/vendor/` file list |
 | **GPU Firmware Files** | `gen80000_zap.mbn`, `gen80000_gmu.bin`, `gen80000_sqe.fw`, `gen80000_aqe.fw` | `Astroid` `stock/vendor/firmware/` |
-| **Touchscreen** | `zte_tpd.ko` (alias `spi:synaptics_tcm_spi`), input device `synaptics_tcm_touch`; landscape recovery sets `SWAP_XY` and `FLIP_Y` | `BoardConfig.mk`; `Astroid` `vendor_dlkm` |
+| **Touchscreen** | **Confirmed:** `synaptics_tcm@0` (`"synaptics,tcm-spi"`) on `qupv3_se4_spi` (`a90000.spi`, live `spi0.0`), max 10 MHz, reset GPIO 161, IRQ GPIO 162, `avdd=L14B`, `vdd=L4B` (alt second source `himax_tp@1` `"himax,hxcommon"` on same bus/pins); driver `zte_tpd.ko` (alias `spi:synaptics_tcm_spi`), input device `synaptics_tcm_touch`; landscape recovery sets `SWAP_XY` and `FLIP_Y` | Live ADB dump + official EEA `10.5.14` `dtbo.img` (idx 35); `BoardConfig.mk`; `Astroid` `vendor_dlkm` |
 | **Thermal Zone (CPU)** | `/sys/class/thermal/thermal_zone9/temp` (`cpu-0-0-0`) | `BoardConfig.mk` |
-| **Cooling Fan (File Hints)** | `vendor/bin/fan_service`, `vendor/firmware/aw_fan{0,1,2,4}_1.bin`, `vendor_dlkm` modules `max31760_fan.ko`, `soc_fan.ko` | `Astroid` `stock/vendor/` & `vendor_dlkm/` file list |
-| **Wi-Fi (File Hints)** | `qca_cld3_peach.ko`, `qca_cld3_peach_v2.ko` | `Astroid` `vendor_dlkm/` file list |
-| **Audio / Haptics / Keys / Hall (File Hints)** | `tfa98xx_dlkm.ko`, `tfa98xx.cnt`, `haptic_86938.ko`, `gpio_keys_nubia.ko`, `ah1898_hall.ko`, `ah1898_hall2.ko` | `Astroid` `stock/vendor/` & `vendor_dlkm/` file list |
+| **Cooling Fan** | **Confirmed:** `qcom,pm8550@1/qcom,fan@ef00` (`"soc,fan"`), PWM via PM8550 `pwms@eb00` (`"qcom,pm8350c-pwm"`) ch 3 @ 25 kHz (`40 µs`), tach GPIO 183, `avdd=pm8010m_l7` (`3.012096 V`), live `/sys/kernel/fan` & pinctrl consumer active; `max31760_fan.ko` and `zte_pump.ko` load without overlay 35 nodes (`vendor/bin/fan_service`, `aw_fan*_1.bin` also present) | Live ADB dump + official EEA `10.5.14` `dtbo.img` (idx 35); `Astroid` `stock/vendor/` & `vendor_dlkm/` |
+| **Wi-Fi / Bluetooth** | `qca_cld3_peach.ko`, `qca_cld3_peach_v2.ko`; live `ro.vendor.feature.board_wlan_bt_chip=WCN7861`, DTBO `qcom,cnss-peach` / `qcom,peach-bt` | Live ADB dump + official EEA `10.5.14` `dtbo.img` (idx 35); `Astroid` `vendor_dlkm/` file list |
+| **Audio / Haptics / Keys / Hall** | `tfa98xx_dlkm.ko` (`tfa98xx.cnt`; `tfa98xx@34/35` on `i2c_hub_3`), `haptic_86938.ko` (`haptic_hv_l@5A`/`r@5B` on `i2c_hub_4`), `gpio_keys_nubia.ko` (`game_sw` GPIOs 198/199), `ah1898_hall.ko`/`ah1898_hall2.ko` (IRQ GPIOs 65/66) | Live ADB dump + official EEA `10.5.14` `dtbo.img` (idx 35); `Astroid` `stock/vendor/` & `vendor_dlkm/` file list |
 | **Example Global Fingerprint** | `nubia/PQ84P01-UN/PQ84P01:15/...` (Android 15, RedMagicOS 10.5.14) | XDA return-to-stock guide (2026-10-17) |
 
-### 1.3 Unverified Secondary Leads & Missing Board Data
+### 1.3 Community Leads Verification Status & Remaining Missing Board Data
 
-- **Unverified secondary leads (`tanaiporserver/np05j-uefi-woa-research`, commit `496dbc8809d2`, 2026-12-27):** Community Windows-on-ARM research claims the following, which have **NOT** been independently verified from an NP05J `dtbo` or live device dump:
-  - Board DTBO index `35` `"SunP QRD HDK"` (`qcom,sunp-hdk`), `board-id <0x1001f 0x0>`
-  - Panel node `dsi_himax_hx8874_9p06_dsc_cmd`
-  - Touchscreen `synaptics_tcm` attached to `qupv3_se4_spi`
-  - Active fan driven via PM8550 LPG PWM (note stock `vendor_dlkm` also contains `max31760_fan.ko` and `soc_fan.ko`, and `vendor/firmware` contains `aw_fan*_1.bin` — hardware wiring must be verified from real DTBO/sysfs)
-  - Firehose loader filename `devprg_NP05J.melf` (also cited in XDA 9008 unbrick documentation)
+- **Community leads (`tanaiporserver/np05j-uefi-woa-research`, commit `496dbc8809d2`, 2026-12-27) — status after live ADB dump + official EEA `10.5.14` `dtbo.img` verification:**
+  - **Confirmed:** Board DTBO index `35` `"SunP QRD HDK"` (`qcom,sunp-hdk`), `board-id <0x1001f 0x0>` — matches live `ro.boot.dtbo_idx=35` and official EEA `10.5.14` `dtbo.img` overlay `35`.
+  - **Confirmed:** Panel node `qcom,mdss_dsi_himax_hx8874_9p06_dsc_cmd` (`HX8874_9p06_cmd_mode_panel_with_DSC`, dual-DSI command mode, DSC 1.1 8 bpp, `1200×1504` per controller).
+  - **Confirmed:** Touchscreen `synaptics_tcm` (`synaptics_tcm@0`, `"synaptics,tcm-spi"`) attached to `qupv3_se4_spi` (`a90000.spi`, live `spi0.0`).
+  - **Confirmed:** Active fan driven via PM8550 LPG PWM (`qcom,pm8550@1/qcom,fan@ef00` `"soc,fan"`, `pwms@eb00` `"qcom,pm8350c-pwm"` ch 3 @ 25 kHz, tach GPIO 183, `pm8010m_l7`; note `max31760_fan.ko` and `zte_pump.ko` load in live `/proc/modules` without overlay `35` nodes).
+  - **Unverified:** Firehose loader filename `devprg_NP05J.melf` (also cited in XDA 9008 unbrick documentation; not yet independently verified against a trusted 9008 package).
 - **Pending board-specific verification (`TODO(np05j-stock-dtb)` / `TBD`):**
-  - Exact `dtbo` board overlay (no public NP05J `dtbo.img` mirror has been found)
-  - SPMI PMIC topology, regulator rails, voltages, and battery/charger/fuel-gauge ICs (`TODO(np05j-stock-dtb)`)
+  - Verification of `dtbo_a` on running `REDMAGICOS11.0.8_NP05J_EU` against the extracted `10.5.14` EEA `dtbo.img` (no public `11.0.8` OTA URL found)
+  - Active SPMI PMIC bus/SID assignments (overlay `35` lists `pmk8550`, `pm8550`, `pm8550ve`, `pm8550vs`, `pm8010`, `pmih010x`, `pmr735d`, `smb1396`, `smb1510`), exact regulator rails/limits, and power-sequencing polarities (`TODO(np05j-stock-dtb)`)
   - Physical DRAM bank map and runtime framebuffer address/stride (`TBD`, requires live `/sys/firmware/fdt`)
-  - All board GPIO numbers (panel reset/TE, touch IRQ/reset/CS, volume/power/slider keys, Hall sensors, amp resets, fan control) (`TODO(np05j-stock-dtb)`)
-  - Exact WLAN/BT chip variant, PCIe slot, and Bluetooth UART (`TODO(np05j-stock-dtb)`)
-  - RedCore R3 Pro co-processor bus and power interface (`TBD`)
-  - Physical UFS LUN table and exact partition layout on EEA RedMagicOS 11 units (`TBD`, verify via live read-only GPT dump)
+  - GPIO active polarities and remaining board wiring details not yet audited from full overlay `35` / live FDT (`TODO(np05j-stock-dtb)`)
+  - Exact `WCN7861` WLAN PCIe slot/BDF/calibration (`board-2.bin`) and Bluetooth UART wiring (`TODO(np05j-stock-dtb)`)
+  - RedCore R3 Pro co-processor bus and power interface (`TBD`, no node or module name identified in live dump or overlay `35`)
+  - Full physical UFS LUN table and exact partition sizes on EEA RedMagicOS 11 units (live `by-name` confirms `sda`–`sdf`, `uefi_a/b`, and `ztecfg`, but sizes are blocked for shell; verify via live read-only GPT dump)
 
 ---
 
@@ -113,7 +115,7 @@ androidboot.serialconsole=0
 | --- | --- |
 | `6.6.30-android15-8` | Prebuilt recovery kernel in `orangefox_device_nubia_PQ84P01` (`bd9e0ae0bdb1`) and `twrp_device_nubia_PQ84P01` (`5687bd243460`); their `prebuilt/dtb` files are byte-identical (`sha256 af8c4eb32b3d9c77...`) and hold the same 10 SoC FDT families. |
 | `6.6.56-android15-8-g38447e018c92-ab12829524-4k` | Stock `Astroid` mirror (`NP05J_3.0.0.0.0A16`, RedMagicOS 10.5.14 EU, built `Thu Dec 19 17:58:46 UTC 2024`). |
-| `6.6.92-android15` | Target device stock OS (Android 16 / RedMagicOS 11 EEA, per repository README). |
+| `6.6.92-android15-8-g3637f4904cf5-ab13944661-4k` | Live target device stock OS (`REDMAGICOS11.0.8_NP05J_EU`, Android 16 / SDK 36; `#1 SMP PREEMPT Sat Aug 16 00:04:49 UTC 2025`, `clang 18` `r510928`, 4K pages). |
 
 - **GPL kernel source:** The Nubia open-source GitHub account (`ztemt`) lists 75 repositories, with the newest being `NX729J` (2023). No public `NP05J`, `PQ84P01`, or SM8750 Nubia kernel source repository has been found.
 
@@ -206,13 +208,16 @@ done
 
 ### 4.1 Honest Privilege & Bootloader Requirements
 
+*(Updated from live read-only testing on unrooted `REDMAGICOS11.0.8_NP05J_EU`, locked bootloader, `uid=2000` `shell`.)*
+
 | Target Artifact | Unprivileged `adb shell` (Locked Bootloader) | Rooted `adb shell` / Recovery | Read-Only EDL (`devprg_NP05J.melf`) | Offline OTA (`payload.bin`) |
 | --- | --- | --- | --- | --- |
-| `getprop`, `uname -a`, `/proc/cmdline` | Usually readable | Readable | N/A | N/A |
-| `/sys/firmware/fdt`, `/proc/device-tree` | **Permission-dependent** (may return `Permission denied` under production SELinux) | Readable | N/A (live FDT is runtime-only) | N/A (static `vendor_boot` + `dtbo` only) |
-| `dmesg` | Usually blocked (`dmesg_restrict` / SELinux) | Readable | N/A | N/A |
-| Panel / backlight / input / thermal / fan `sysfs` | Partially readable (node-dependent) | Readable | N/A | N/A |
-| Raw partitions (`boot`, `init_boot`, `vendor_boot`, `dtbo`) | **Not readable** (`/dev/block/*/by-name/*` requires root) | Readable via `dd` | Readable via `edl r` | Extractable offline via `payload-dumper-go` |
+| `getprop`, `uname -a`, `/proc/modules`, `dumpsys` | **Readable** (confirmed on live `11.0.8`) | Readable | N/A | N/A |
+| `/proc/cmdline`, `/proc/partitions`, `/proc/iomem` | **Blocked** (confirmed denied under production SELinux on live `11.0.8`) | Readable | N/A | N/A |
+| `/sys/firmware/fdt`, `/proc/device-tree` | **Mostly blocked** (`/sys/firmware/fdt` and `/proc/device-tree/soc` denied; only DT root dirs, `reserved-memory` node names, and `/memory` property names readable) | Readable | N/A (live FDT is runtime-only) | N/A (static `vendor_boot` + `dtbo` only) |
+| `dmesg` | **Blocked** (confirmed denied on live `11.0.8`) | Readable | N/A | N/A |
+| Panel / backlight / input / thermal / fan / LEDs `sysfs` | **Partially readable** (readable: thermal zone types, cooling device types, `power_supply` names, DRM connector names, `/sys/kernel/fan` & pinctrl consumers; **blocked**: backlight, `hwmon`, `/sys/class/leds`, input/I2C/SPI names, `/vendor/firmware`, `.ko` module files) | Readable | N/A | N/A |
+| Raw partitions (`boot`, `init_boot`, `vendor_boot`, `dtbo`) | **Not readable** (`by-name` symlinks and `vendor_dlkm` filenames readable, but block reads and partition sizes blocked) | Readable via `dd` | Readable via `edl r` | Extractable offline via `payload-dumper-go` or HTTP `Range` requests |
 
 > **Safety reminder:** None of the commands below unlock the bootloader, modify partitions, or flash images. Do **not** unlock the bootloader solely to extract stock DTBs when offline OTA extraction or read-only inspection suffices.
 
@@ -372,6 +377,12 @@ payload-dumper-go \
 ```
 
 > **Note:** Offline OTA extraction yields `vendor_boot.img` and `dtbo.img` (which is enough to resolve almost all `TODO(np05j-stock-dtb)` board overlay entries), whereas runtime-populated `/memory` banks and ABL-injected framebuffer nodes require a live `/sys/firmware/fdt` dump from the tablet.
+
+### 4.6 Live ADB Dump Results, Range-Request EEA DTBO Extraction & Remaining Path to `/sys/firmware/fdt`
+
+- **Live read-only ADB dump (`REDMAGICOS11.0.8_NP05J_EU`):** Running Method A as unprivileged `shell` (`uid=2000`, locked bootloader, `verifiedbootstate=green`, slot `_a`) succeeded in collecting full build/kernel identity (`6.6.92-android15-8-g3637f4904cf5-ab13944661-4k`), `ro.boot.dtb_idx=5`, `ro.boot.dtbo_idx=35`, 474 loaded modules, `dumpsys` display/input/sensor/battery/USB state, readable `sysfs` consumers (dual DSI, `spi0.0` touch, `pm8550@1:qcom,fan@ef00`), and `/dev/block/bootdevice/by-name` symlinks (`sda`–`sdf`, including `uefi_a/b` and `ztecfg`). Production SELinux blocked `/sys/firmware/fdt`, `/proc/cmdline`, `/proc/partitions`, `/proc/iomem`, `dmesg`, `/proc/device-tree/soc`, backlight/hwmon/LEDs, and raw block reads. See `docs/np05j-live-hardware-inventory.md` for the full sanitized inventory.
+- **Official EEA OTA `dtbo.img` via HTTP range requests:** Nubia's public EEA full OTA (`https://rom.download.nubia.com/Europe/PQ84P01%28NP05J%29/REDMAGICOS10.5.14_NP05J_EU/update.zip`, `7,136,334,816` bytes, linked from `help.redmagic.gg`) stores `payload.bin` uncompressed inside the ZIP archive. Reading the ZIP central directory and `payload.bin` manifest via HTTP `Range` requests reconstructed the complete `18,874,368`-byte `dtbo.img` (`sha256 f8c60a62721dc198ba73b806a18361f1f7000cc84e4b7acfe8ec1387901230b4`, verified against the payload manifest; 37 overlays, with index `35` matching live `ro.boot.dtbo_idx=35`) while transferring only ~0.4 MB of payload data. No public `REDMAGICOS11.0.8_NP05J_EU` OTA URL was found (HTTP 404 on the analogous path), so confirming whether `dtbo_a` changed between `10.5.14` and `11.0.8` remains pending.
+- **Remaining path to `/sys/firmware/fdt`:** Because `/sys/firmware/fdt` (which holds runtime-injected `/memory` DRAM banks and the ABL framebuffer carveout) is assembled in RAM at boot and denied to unprivileged `shell` under enforcing SELinux, capturing it requires **root access** or **booting a custom kernel** (e.g., temporary `fastboot boot` or a recovery kernel on an unlocked unit). A **read-only EDL dump** provides raw static partitions (`dtbo_a/b`, `vendor_boot_a/b`, `xbl`, `uefi_a/b`, and the live GPT — useful for `11.0.8` `dtbo` verification and `uefiplat.cfg`), but **does not** yield the live runtime FDT.
 
 ---
 
