@@ -1,0 +1,4 @@
+dtb-extract-out/
+__pycache__/
+*.dtb
+*.img

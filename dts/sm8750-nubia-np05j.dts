@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Nubia RedMagic Astra (NP05J)
+ * Clock definitions from sm8750-mtp.dts
+ * Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include "sm8750.dtsi"
+
+/*
+ * Follow sm8750-lenovo-elden.dts for the SoC include.
+ * TODO(np05j-stock-dtb): verify PMIC models and SPMI IDs in the NP05J
+ * DTBO before adding any of the MTP includes (pm8010, pm8550, pm8550ve,
+ * pmd8028, pmih0108, pmk8550, pmr735d_a and sm8750-pmics).
+ */
+
+/ {
+	model = "Nubia RedMagic Astra (NP05J)";
+	compatible = "nubia,np05j", "qcom,sm8750";
+	chassis-type = "tablet";
+
+	aliases {
+		serial0 = &uart7;
+	};
+
+	chosen {
+		/*
+		 * Stock SunP stdout-path points to QUP UART at 0xa9c000.
+		 * TODO(np05j-stock-dtb): confirm routing and ownership
+		 * before enabling uart7 and its parent.
+		 */
+		stdout-path = "serial0:115200n8";
+	};
+
+	/* TODO(np05j-stock-dtb): verify MTP/Elden clock rates on NP05J. */
+	clocks {
+		xo_board: xo-board {
+			compatible = "fixed-clock";
+			clock-frequency = <76800000>;
+			#clock-cells = <0>;
+		};
+
+		sleep_clk: sleep-clk {
+			compatible = "fixed-clock";
+			clock-frequency = <32000>;
+			#clock-cells = <0>;
+		};
+
+		bi_tcxo_div2: bi-tcxo-div2-clk {
+			compatible = "fixed-factor-clock";
+			#clock-cells = <0>;
+
+			clocks = <&rpmhcc RPMH_CXO_CLK>;
+			clock-mult = <1>;
+			clock-div = <2>;
+		};
+
+		bi_tcxo_ao_div2: bi-tcxo-ao-div2-clk {
+			compatible = "fixed-factor-clock";
+			#clock-cells = <0>;
+
+			clocks = <&rpmhcc RPMH_CXO_CLK_A>;
+			clock-mult = <1>;
+			clock-div = <2>;
+		};
+	};
+};
+
+/* TODO(np05j-stock-dtb): reconcile reserved-memory with firmware handoff. */
+
+/*
+ * TODO(np05j-stock-dtb): identify regulator parents, consumers and limits.
+ * &apps_rsc { ... };
+ */
+
+/*
+ * TODO(np05j-stock-dtb): verify storage rails, reset and PHY supplies.
+ * &ufs_mem_hc { ... };
+ * &ufs_mem_phy { ... };
+ */
+
+/*
+ * TODO(np05j-stock-dtb): map PHY supplies, repeater and Type-C routing.
+ * &usb { ... };
+ */
+
+/*
+ * TODO(np05j-stock-dtb): identify the display panel, DSI links and power sequence.
+ * &mdss { ... };
+ * &mdss_dsi0 { panel { ... }; };
+ */
+
+/*
+ * TODO(np05j-stock-dtb): identify touch bus, controller, interrupt and reset.
+ * Touch controller node TBD.
+ */
+
+/*
+ * TODO(np05j-stock-dtb): confirm fan controller, supply and cooling policy.
+ * Fan node TBD.
+ */
