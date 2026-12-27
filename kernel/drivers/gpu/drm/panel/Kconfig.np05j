@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config DRM_PANEL_HIMAX_HX8874_NP05J
+	tristate "Himax HX8874 OLED panel for the RedMagic Astra NP05J"
+	depends on OF && GPIOLIB
+	depends on DRM_MIPI_DSI
+	depends on BACKLIGHT_CLASS_DEVICE
+	help
+	  Say Y here to enable the 9.06-inch 2400x1504 OLED panel found in
+	  the RedMagic Astra NP05J. It uses two MIPI DSI links in command
+	  mode with Display Stream Compression and a DCS backlight.
+
+	  To build this driver as a module, choose M here. The module will
+	  be called panel-himax-hx8874-np05j.

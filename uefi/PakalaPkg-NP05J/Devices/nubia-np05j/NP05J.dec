@@ -1,0 +1,10 @@
+##
+#  Nubia RedMagic Astra (NP05J) platform package.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME      = np05jPkg
+  PACKAGE_GUID      = 38DF1135-38CE-456F-9656-76B19CAFA5D2
+  PACKAGE_VERSION   = 0.1

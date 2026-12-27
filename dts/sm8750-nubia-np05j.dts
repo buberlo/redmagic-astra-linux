@@ -8,14 +8,17 @@
 /dts-v1/;
 
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
 #include "sm8750.dtsi"
+#include "pm8010.dtsi"
+#include "pm8550.dtsi"
 
 /*
- * EEA 10.5.14 DTBO index 35 matches the live ro.boot.dtbo_idx.
- * The overlay lists PMK8550, PM8550, PM8550VE, PM8550VS, PM8010,
- * PMIH010x, PMR735D GPIO, SMB1396 and SMB1510.
- * TODO(np05j-stock-dtb): confirm active PMIC variants and SPMI IDs
- * in the live FDT before adding PMIC includes.
+ * REDMAGICOS10.5.14 EEA, DTBO index 35 (live ro.boot.dtbo_idx).
+ * The stock base tree supplies the touch and SPI pin states.
  */
 
 / {
@@ -68,61 +71,595 @@
 			clock-div = <2>;
 		};
 	};
+
+	/*
+	 * Fragment 87 describes one switch with two contacts. There is no
+	 * mainline driver for the Nubia gpion contact or the two Hall ICs.
+	 */
+	gpio_keys_nubia: gpio-keys-nubia {
+		compatible = "gpio-keys_nubia";
+		label = "gpio-keys_nubia";
+
+		pinctrl-0 = <&game_sw_default>;
+		pinctrl-names = "default";
+
+		game_sw: switch-game {
+			label = "game_sw";
+			gpios = <&tlmm 198 GPIO_ACTIVE_HIGH>;
+			gpion = <&tlmm 199 GPIO_ACTIVE_HIGH>;
+			debounce-interval = <30>;
+			linux,input-type = <EV_SW>;
+			/* Stock reuses switch code 0x0f for game mode. */
+			linux,code = <SW_PEN_INSERTED>;
+			wakeup-source;
+		};
+	};
+
+	hall_sensor: hall-sensor {
+		compatible = "ah,hall_ic";
+		irq-gpios = <&tlmm 65 GPIO_ACTIVE_HIGH>;
+		vddio-supply = <&vreg_l1b_1p8>;
+	};
+
+	hall2_sensor: hall2-sensor {
+		compatible = "ah2,hall_ic2";
+		irq-gpios = <&tlmm 66 GPIO_ACTIVE_HIGH>;
+		vddio-supply = <&vreg_l1b_1p8>;
+	};
+
+	pwm-fan {
+		compatible = "pwm-fan";
+		fan-supply = <&pm8010m_l7>;
+		pwms = <&pm8550_pwm 3 40000>;
+
+		pinctrl-0 = <&fan_pwm>, <&fan_tach>;
+		pinctrl-names = "default";
+
+		/* TODO(np05j-fan-tach): verify IRQ edge and pulses per revolution. */
+		/* TODO(np05j-fan-levels): determine cooling levels and thermal policy. */
+	};
+
+	display_panel_vdddgpio: regulator-panel-vddd {
+		compatible = "regulator-fixed";
+		regulator-name = "display_panel_vdddgpio";
+		gpios = <&tlmm 208 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+	};
+
+	/* HX8874 selects the vdddqvkino supply table in fragment 55. */
+	display_panel_vddios: regulator-panel-vddios {
+		compatible = "regulator-fixed";
+		regulator-name = "display_panel_vddios";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpios = <&tlmm 213 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+	};
 };
 
-/* TODO(np05j-stock-dtb): reconcile reserved-memory with firmware handoff. */
-
 /*
- * TODO(np05j-stock-dtb): identify regulator parents, consumers and limits.
- * &apps_rsc { ... };
+ * Regulator constraints for B, G and I are inherited from the SM8750 MTP
+ * reference (sm8750-mtp.dts). DTBO 35 identifies the consumer connections.
+ * TODO(np05j-live-fdt): confirm PMIC variants, SPMI IDs, constraints and
+ * upstream supplies on NP05J before adding the regulator parents.
  */
+&apps_rsc {
+	regulators-0 {
+		compatible = "qcom,pm8550-rpmh-regulators";
+		qcom,pmic-id = "b";
+
+		vreg_l1b_1p8: ldo1 {
+			regulator-name = "vreg_l1b_1p8";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l4b_1p8: ldo4 {
+			regulator-name = "vreg_l4b_1p8";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l11b_1p0: ldo11 {
+			regulator-name = "vreg_l11b_1p0";
+			regulator-min-microvolt = <1064000>;
+			regulator-max-microvolt = <1292000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l12b_1p8: ldo12 {
+			regulator-name = "vreg_l12b_1p8";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l13b_3p0: ldo13 {
+			regulator-name = "vreg_l13b_3p0";
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3000000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l14b_3p2: ldo14 {
+			regulator-name = "vreg_l14b_3p2";
+			regulator-min-microvolt = <3200000>;
+			regulator-max-microvolt = <3200000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+	};
+
+	regulators-3 {
+		compatible = "qcom,pm8550ve-rpmh-regulators";
+		qcom,pmic-id = "g";
+
+		vreg_l3g_1p2: ldo3 {
+			regulator-name = "vreg_l3g_1p2";
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1256000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+	};
+
+	regulators-4 {
+		compatible = "qcom,pm8550ve-rpmh-regulators";
+		qcom,pmic-id = "i";
+
+		vreg_l3i_0p88: ldo3 {
+			regulator-name = "vreg_l3i_0p88";
+			regulator-min-microvolt = <880000>;
+			regulator-max-microvolt = <912000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+	};
+
+	regulators-6 {
+		compatible = "qcom,pm8010-rpmh-regulators";
+		qcom,pmic-id = "m";
+
+		pm8010m_l3: ldo3 {
+			regulator-name = "pm8010m_l3";
+			/*
+			 * TODO(np05j-fmtag): reconcile fragment 93's 3300000 uV
+			 * with the discrete pmic5_pldo502ln voltage table.
+			 */
+		};
+
+		pm8010m_l7: ldo7 {
+			regulator-name = "pm8010m_l7";
+			/*
+			 * fdt5 supplies the lower limit. Fragment 96 raises the
+			 * upper limit to the fan voltage requested in fragment 97.
+			 */
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <3008000>;
+		};
+	};
+};
+
+/* The following I2C devices use stock compatibles and have no mainline drivers yet. */
+&i2c5 {
+	status = "okay";
+
+	regulator@75 {
+		compatible = "sgm,sgm62110s";
+		reg = <0x75>;
+	};
+};
+
+&i2c_hub_3 {
+	status = "okay";
+
+	amplifier@34 {
+		compatible = "tfa,tfa98xx";
+		reg = <0x34>;
+		reset-polarity = <1>;
+	};
+
+	amplifier@35 {
+		compatible = "tfa,tfa98xx";
+		reg = <0x35>;
+		reset-polarity = <1>;
+	};
+
+	led-controller@6a {
+		compatible = "awinic,aw22xxx_led";
+		reg = <0x6a>;
+
+		interrupt-parent = <&tlmm>;
+		interrupts = <174 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&tlmm 173 GPIO_ACTIVE_HIGH>;
+		nubia,ver-gpios = <&tlmm 7 GPIO_ACTIVE_LOW>;
+
+		/* Fragment 91 uses identical active and suspend settings. */
+		pinctrl-0 = <&aw22xxx_default>;
+		pinctrl-1 = <&aw22xxx_default>;
+		pinctrl-names = "default", "sleep";
+	};
+};
+
+&i2c_hub_4 {
+	clock-frequency = <1000000>;
+	status = "okay";
+
+	/* AW8693x left and right actuators, fragment 88. */
+	haptics@5a {
+		compatible = "awinic,haptic_hv_l";
+		reg = <0x5a>;
+
+		irq-gpios = <&tlmm 171 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 182 GPIO_ACTIVE_HIGH>;
+
+		pinctrl-0 = <&haptic_l_irq>;
+		pinctrl-names = "default";
+	};
+
+	haptics@5b {
+		compatible = "awinic,haptic_hv_r";
+		reg = <0x5b>;
+
+		irq-gpios = <&tlmm 177 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 178 GPIO_ACTIVE_HIGH>;
+
+		pinctrl-0 = <&haptic_r_irq>;
+		pinctrl-names = "default";
+	};
+};
+
+&i2c_hub_8 {
+	status = "okay";
+
+	haptics@44 {
+		compatible = "zte,bos1921", "awinic,aw86320";
+		reg = <0x44>;
+
+		irq-gpios = <&tlmm 57 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 60 GPIO_ACTIVE_HIGH>;
+
+		pinctrl-0 = <&bos1921_pwren>;
+		pinctrl-1 = <&bos1921_pwren>;
+		pinctrl-names = "default", "sleep";
+	};
+
+	nfc@57 {
+		compatible = "fm,fmtag";
+		reg = <0x57>;
+
+		interrupt-parent = <&tlmm>;
+		interrupts = <108 IRQ_TYPE_NONE>;
+		irq-gpios = <&tlmm 108 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 81 GPIO_ACTIVE_HIGH>;
+		vdd-supply = <&pm8010m_l3>;
+	};
+};
+
+&i2c_master_hub_0 {
+	status = "okay";
+};
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi0 {
+	vdda-supply = <&vreg_l3g_1p2>;
+	qcom,dual-dsi-mode;
+	qcom,master-dsi;
+	status = "okay";
+
+	/*
+	 * HX8874 9.06" OLED, command mode, 1200x1504 per link, DSC 1.1
+	 * at 8 bpp. Stock modes are 60/90/120/144/165 Hz.
+	 * Fragment 44 reset sequence <1 10 0 10 1 10> gives physical
+	 * levels and delays in ms for the panel driver.
+	 * TODO(np05j-panel-power): confirm sequencing of TVDD and the
+	 * GPIO-controlled rails with the three panel driver supplies.
+	 */
+	panel: panel@0 {
+		compatible = "himax,hx8874-np05j";
+		reg = <0>;
+
+		reset-gpios = <&tlmm 98 GPIO_ACTIVE_HIGH>;
+		te-gpios = <&tlmm 86 GPIO_ACTIVE_HIGH>;
+
+		vdd-supply = <&vreg_l11b_1p0>;
+		vddio-supply = <&vreg_l12b_1p8>;
+		vci-supply = <&vreg_l13b_3p0>;
+		tvdd-supply = <&vreg_l4b_1p8>;
+		vdddgpio-supply = <&display_panel_vdddgpio>;
+		vdddqvkino-supply = <&display_panel_vddios>;
+
+		pinctrl-0 = <&panel_reset_active>, <&mdp_vsync>, <&esync0_suspend>;
+		pinctrl-1 = <&panel_reset_suspend>, <&mdp_vsync>, <&esync0_suspend>;
+		pinctrl-names = "default", "sleep";
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				panel_in_0: endpoint {
+					remote-endpoint = <&mdss_dsi0_out>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				panel_in_1: endpoint {
+					remote-endpoint = <&mdss_dsi1_out>;
+				};
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	remote-endpoint = <&panel_in_0>;
+	data-lanes = <0 1 2 3>;
+};
+
+&mdss_dsi0_phy {
+	vdds-supply = <&vreg_l3i_0p88>;
+	status = "okay";
+};
+
+&mdss_dsi1 {
+	vdda-supply = <&vreg_l3g_1p2>;
+	qcom,dual-dsi-mode;
+	status = "okay";
+};
+
+&mdss_dsi1_out {
+	remote-endpoint = <&panel_in_1>;
+	data-lanes = <0 1 2 3>;
+};
+
+&mdss_dsi1_phy {
+	vdds-supply = <&vreg_l3i_0p88>;
+	status = "okay";
+};
+
+&pm8550_gpios {
+	fan_pwm: fan-pwm-state {
+		pins = "gpio9";
+		function = PMIC_GPIO_FUNC_FUNC1;
+		drive-push-pull;
+		power-source = <0>;
+		qcom,drive-strength = <PMIC_GPIO_STRENGTH_LOW>;
+		input-disable;
+		output-enable;
+		output-high;
+	};
+};
+
+&pm8550_pwm {
+	status = "okay";
+};
+
+/* Stock SE4 uses pull-downs on all four lines while active. */
+&qup_spi4_cs {
+	/delete-property/ bias-disable;
+	bias-pull-down;
+	output-low;
+};
+
+&qup_spi4_data_clk {
+	/delete-property/ bias-disable;
+	bias-pull-down;
+};
+
+/* SPI4 and I2C5 need this wrapper. UART7 itself remains disabled. */
+&qupv3_1 {
+	status = "okay";
+};
+
+&spi4 {
+	pinctrl-0 = <&qup_spi4_data_clk>, <&qup_spi4_cs>;
+	pinctrl-1 = <&spi4_data_sleep>, <&spi4_cs_sleep>;
+	pinctrl-names = "default", "sleep";
+	status = "okay";
+
+	/*
+	 * Neither stock touch compatible has a mainline driver yet.
+	 * Synaptics specifies reset-on-state = 0 separately from the
+	 * GPIO flags, with a 20 ms pulse and 200 ms post-reset delay.
+	 */
+	touchscreen@0 {
+		compatible = "synaptics,tcm-spi";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+		spi-cs-setup-ns = <11000>;
+
+		interrupt-parent = <&tlmm>;
+		interrupts = <162 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&tlmm 161 GPIO_ACTIVE_HIGH>;
+
+		vdd-supply = <&vreg_l4b_1p8>;
+		avdd-supply = <&vreg_l14b_3p2>;
+		panel = <&panel>;
+
+		pinctrl-0 = <&ts_active>;
+		pinctrl-1 = <&ts_int_suspend>, <&ts_reset_suspend>;
+		pinctrl-2 = <&ts_release>;
+		pinctrl-names = "default", "sleep", "release";
+	};
+
+	/* Alternate population shares the Synaptics reset and IRQ lines. */
+	touchscreen@1 {
+		compatible = "himax,hxcommon";
+		reg = <1>;
+		spi-max-frequency = <5000000>;
+		spi-cpha;
+
+		interrupt-parent = <&tlmm>;
+		interrupts = <162 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&tlmm 161 GPIO_ACTIVE_HIGH>;
+
+		vdd-supply = <&vreg_l4b_1p8>;
+		avdd-supply = <&vreg_l14b_3p2>;
+		panel = <&panel>;
+
+		pinctrl-0 = <&ts_active>;
+		pinctrl-1 = <&ts_int_suspend>, <&ts_reset_suspend>;
+		pinctrl-names = "default", "sleep";
+
+		status = "disabled";
+	};
+};
+
+&tlmm {
+	aw22xxx_default: aw22xxx-default-state {
+		pins = "gpio173", "gpio174";
+		function = "gpio";
+		drive-strength = <6>;
+		bias-pull-up;
+	};
+
+	bos1921_pwren: bos1921-pwren-state {
+		pins = "gpio60";
+		function = "gpio";
+		drive-strength = <6>;
+		bias-pull-up;
+	};
+
+	esync0_suspend: esync0-suspend-state {
+		pins = "gpio88";
+		function = "mdp_esync0_out";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	fan_tach: fan-tach-state {
+		pins = "gpio183";
+		function = "gpio";
+		drive-strength = <16>;
+		bias-pull-up;
+		input-enable;
+	};
+
+	game_sw_default: game-sw-default-state {
+		pins = "gpio198", "gpio199";
+		function = "gpio";
+		bias-disable;
+		input-enable;
+	};
+
+	haptic_l_irq: haptic-l-irq-state {
+		pins = "gpio171";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+		input-enable;
+	};
+
+	haptic_r_irq: haptic-r-irq-state {
+		pins = "gpio177";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+		input-enable;
+	};
+
+	mdp_vsync: mdp-vsync-state {
+		pins = "gpio86";
+		function = "mdp_vsync";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	panel_reset_active: panel-reset-active-state {
+		pins = "gpio98";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	panel_reset_suspend: panel-reset-suspend-state {
+		pins = "gpio98";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	spi4_cs_sleep: spi4-cs-sleep-state {
+		pins = "gpio51";
+		function = "gpio";
+		drive-strength = <6>;
+		bias-pull-up;
+		output-high;
+	};
+
+	spi4_data_sleep: spi4-data-sleep-state {
+		pins = "gpio48", "gpio49", "gpio50";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	ts_active: ts-active-state {
+		pins = "gpio161", "gpio162";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+
+	ts_int_suspend: ts-int-suspend-state {
+		pins = "gpio162";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	ts_release: ts-release-state {
+		pins = "gpio161", "gpio162";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	ts_reset_suspend: ts-reset-suspend-state {
+		pins = "gpio161";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+};
 
 /*
- * TODO(np05j-stock-dtb): verify storage rails, reset and PHY supplies.
- * &ufs_mem_hc { ... };
- * &ufs_mem_phy { ... };
- */
-
-/*
- * TODO(np05j-stock-dtb): map PHY supplies, repeater and Type-C routing.
- * &usb { ... };
- */
-
-/*
- * Himax HX8874 9.06" OLED, dual DSI command mode (ctrl0/ctrl1),
- * 2400x1504 (1200 pixels per link), DSC 1.1 at 8 bpp.
- * Refresh rates are 60/90/120/144/165 Hz. Reset uses GPIO 98.
- * TODO(np05j-stock-dtb): confirm panel rails, TE wiring and power sequence.
- */
-
-/*
- * Synaptics TCM touch ("synaptics,tcm-spi") on QUP SE4 SPI at 0xa90000
- * (&spi4, live spi0.0), up to 10 MHz, with AVDD on L14B and VDD on L4B.
- * Alternate Himax touch ("himax,hxcommon") shares the bus, reset GPIO 161
- * and IRQ GPIO 162.
- * TODO(np05j-stock-dtb): verify GPIO polarities and regulator mappings.
- */
-
-/*
- * PM8550@1/qcom,fan@ef00 ("soc,fan") uses PM8550 LPG PWM
- * ("qcom,pm8350c-pwm") channel 3 at 25 kHz, tach GPIO 183 and
- * the pm8010m_l7 supply.
- * TODO(np05j-stock-dtb): confirm rail constraints, tach pulses per
- * revolution and cooling policy before describing a PWM fan.
- */
-
-/*
- * QUP hub I2C3 (&i2c_hub_3) hosts TFA98xx amps at 0x34/0x35 and
- * the AW22xxx fan RGB LED controller at 0x6a.
- * I2C4 (&i2c_hub_4) hosts dual Awinic AW8693x haptics at 0x5a/0x5b.
- * I2C8 (&i2c_hub_8) hosts the fmtag NFC tag at 0x57.
- * TODO(np05j-stock-dtb): confirm chip variants, supplies and reset wiring.
- */
-
-/*
- * Side-mounted Goodix SPI fingerprint reader, dual Hall sensors
- * (IRQ GPIOs 65/66) and gpio_keys_nubia game switch (GPIOs 198/199).
- * Wi-Fi and Bluetooth use WCN7861 (peach).
- * TODO(np05j-stock-dtb): verify fingerprint SPI routing, switch and
- * Hall polarities, and wireless power sequencing.
+ * TODO(np05j-stock-dtb): reconcile reserved memory with the firmware handoff.
+ * TODO(np05j-stock-dtb): verify UFS rails, reset and PHY supplies.
+ * TODO(np05j-stock-dtb): map USB PHY supplies, repeater and Type-C routing.
+ * TODO(np05j-stock-dtb): verify Goodix fingerprint SPI routing and WCN7861
+ * power sequencing.
  */

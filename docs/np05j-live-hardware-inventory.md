@@ -406,3 +406,55 @@ Verified against `torvalds/linux` **`v7.4-19472-ga79543c10b20`**:
 4. **Live `/sys/firmware/fdt` DRAM banks and framebuffer carveout:** Locked bootloader + production SELinux block `/sys/firmware/fdt`, `/proc/iomem`, and `/proc/device-tree/memory/reg`. Neither offline OTA `dtbo.img` nor a read-only EDL dump can supply runtime-injected `/memory` banks or the ABL framebuffer (`splash_region` / `Display_Reserved`) base, size, and stride — extracting them requires root or booting a custom kernel, alongside `uefiplat.cfg` from EDL-dumped `xbl`/`uefi`.
 5. **DTBO version skew (`10.5.14` Android 15 OTA vs. running `11.0.8` Android 16):** Overlay `35` was extracted from the official `REDMAGICOS10.5.14_NP05J_EU` OTA because no public `REDMAGICOS11.0.8_NP05J_EU` download URL was found (HTTP 404). Although `ro.boot.dtbo_idx=35`, hardware revision `NP05JHW1.0`, the Android 15 vendor base (`AQ3A.240812.002`), and all observed live sysfs paths match overlay `35`, any minor regulator, panel-timing, or GPIO changes introduced in `11.0.8` must be verified against a live `dtbo_a` dump (via read-only EDL or root) or an official `11.0.8` OTA when available.
 6. **Remaining board-DTS details:** Exact TFA98xx IC part revision (and whether WSA884x is physically wired), WCN7861 PCI ID / `ath12k` compatibility, SPMI bus/SID disambiguation for `pm8550ve`/`pm8550vs`/`smb1396`/`smb1510`, GPIO active polarities for panel/touch/fingerprint/Hall/game switch, and complete per-LUN GPT partition offsets/sizes via read-only EDL `printgpt`.
+
+
+---
+
+## 11. Read-only `/vendor/etc` Findings (REDMAGICOS11.0.8_NP05J_EU)
+
+Source: read-only ADB collection of `/vendor/etc` listings and selected configuration files from the live tablet. No device state was changed. The collection contains directory listings plus the contents of selected init scripts, `fstab.qcom`, `audio_policy_configuration.xml`, a SurfaceFlinger dump and a HardwarePropertiesManager dump. Files that are only listed, not dumped, are marked as such.
+
+### 11.1 RedCore R3 Pro
+
+No file, service, sysfs path or configuration in the collection names RedCore, "R3 Pro" or a related co-processor. The only occurrence of the string is the collector's own heading in the file listing. RedCore R3 Pro therefore remains unidentified; it is not described by `/vendor/etc` under that name.
+
+### 11.2 Fan control
+
+- `/vendor/etc/init/init_fan_service.rc` defines two disabled, oneshot services: `fan_control_turn_on` runs `/vendor/bin/fan_service 1`, and `fan_control_turn_off` runs `/vendor/bin/fan_service 0`. No property trigger that starts them is present in the dumped scripts.
+- `init.qcom.rc` (`on boot`) gives `system` ownership and mode 0664 to:
+  - `/sys/class/leds/fan/{fan_current,fan_enable,fan_speed_count,fan_speed_level,fan_temp,fan_thermal_engine_level}`
+  - `/sys/kernel/fan/{fan_enable,fan_speed_count,fan_speed_level}`
+- `on property:sys.fan.ready=*` restores SELinux labels on `/sys/class/leds/fan` and `/sys/kernel/fan`.
+- The HardwarePropertiesManager dump reports `Fan speed` as 15 entries, all `0.0` (fan idle at dump time).
+- These sysfs interfaces belong to the stock `soc_fan` driver for `qcom,pm8550@1/qcom,fan@ef00`. The board DTS models the same hardware as `pwm-fan` on `&pm8550_pwm` channel 3 at 40000 ns. Fan speed levels and the thermal policy are not in this dump (`TODO(np05j-fan-levels)`).
+
+### 11.3 fstab and storage
+
+- Logical partitions mounted read-only as `erofs`, `slotselect`, `logical`, `first_stage_mount`: `system`, `system_ext`, `product` (AVB `vbmeta_system`; `system` also has an `ext4` fallback entry) and `vendor`, `vendor_dlkm`, `system_dlkm`, `odm` (AVB `vbmeta`).
+- `/dev/block/by-name/{boot,init_boot,vendor_boot,dtbo,recovery}` are first-stage AVB mounts; `metadata` is `f2fs`.
+- `/dev/block/bootdevice/by-name/`: `persist` -> `/mnt/vendor/persist` (ext4), `userdata` -> `/data` (f2fs, inlinecrypt, file-based encryption, `sysfs_path=/sys/devices/platform/soc/1d84000.ufshc`, confirming UFS), `misc`, `modem` -> `/vendor/firmware_mnt`, `dsp` -> `/vendor/dsp`, `bluetooth` -> `/vendor/bt_firmware`, `qmcs`, `spunvm`, `logdump`. `vm-bootsys` and `vm-persist` entries are commented out.
+- `8804000.sdhci` is listed as `/storage/sdcard1` and USB mass storage as `/storage/usbotg`. The SDHCI entry may come from the generic Qualcomm template and does not by itself prove a microSD slot.
+- 60 `fstab.enableswap_wb_<zram>_<wb>` variants configure zram swap (`zramsize` 4/8/12 GiB, 50% or 100%).
+
+### 11.4 Audio
+
+- `audio_policy_configuration.xml` (truncated in the dump) uses the `primary` module with `Speaker` as default output and `speaker_drc_enabled="true"`. Attached devices include Speaker, Speaker Safe, Earpiece, built-in mic and back mic.
+- Mix ports: primary output, raw, hifi_playback, deep_buffer, compressed_offload, voice_tx, mmap_no_irq_out, voip_rx, incall_music_uplink; inputs primary, fast, hifi_input, voice_rx, mmap_no_irq_in, voip_tx. USB and Bluetooth (A2DP/SCO) device ports are present.
+- The policy file does not name amplifier ICs. The listing shows `init.audio.tfa9873.rc`, `init.audio.awinic.rc` and `audio/sku_sun/mixer_paths_sun_*.xml` (including `mixer_paths_sun_mtp_wsa883x_qmp.xml`), but their contents were not dumped. `init.audio.tfa9873.rc` suggests a TFA9873-family amplifier (inference from the file name only).
+
+### 11.5 Thermal
+
+- HardwarePropertiesManager thresholds: CPU and GPU throttling 105.0 °C, shutdown 125.0 °C; battery throttling 80.0 °C, shutdown 90.0 °C; skin throttling 50.0 °C, shutdown 90.0 °C.
+- Listed but not dumped: `/vendor/etc/thermal-engine.conf`, `zte_thermal_broadcast.xml`, `display/thermallevel_to_fps.xml`, thermal service init and VINTF files.
+- `init.target.rc` maps `sys.temp.level=1` to cooling-device states for CPU4, CPU7 and GPU cooling devices.
+
+### 11.6 SurfaceFlinger display
+
+- Active mode at dump time: `2400x1504`, 60 Hz, dpi `312.62 x 310.58`.
+- Display modes: 60, 165, 144, 120 and 90 Hz, all `2400x1504`, `defaultModeId=0` (60 Hz) in this dump.
+- Wide color supported; color modes `NATIVE (0)`, `SRGB (7)` (current) and `DISPLAY_P3 (9)`; `pnpId=QCM`.
+- HX8874-specific calibration files are listed but not dumped: `display/qdcm_calib_data_HX8874_9p06_cmd_mode_panel_with_DSC.json` and `ltm_config_HX8874_9p06_cmd_mode_panel_with_DSC.xml`.
+
+### 11.7 Touch and haptics hints
+
+- `touchscreen_zte.rc` sets permissions on `dev/tcm0` (Synaptics TCM device node), `dev/input_agent`, Goodix THP log paths and `/sys/class/leds/vibrator_l/*` (dual-haptic attributes such as `dual_activate`, `f0`, `gain`).
