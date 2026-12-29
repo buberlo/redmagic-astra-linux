@@ -119,12 +119,17 @@ androidboot.serialconsole=0
 
 - **GPL kernel source:** The Nubia open-source GitHub account (`ztemt`) lists 75 repositories, with the newest being `NX729J` (2023). No public `NP05J`, `PQ84P01`, or SM8750 Nubia kernel source repository has been found.
 
-### 2.5 Bootloader Lock Notes (Community Reports — Do Not Unlock or Flash Blindly)
+### 2.5 Bootloader Lock & `11.0.8` EDL Notes (Community Reports — Do Not Unlock or Flash Blindly)
 
-Per XDA community documentation for NP05J (May 2026 unlock thread and 2026-10-17 return-to-stock guide):
+Per XDA community documentation for NP05J (May 2026 unlock thread `#4787673`, full unlock guide `#4791395` including the 2026-12-22 report on `REDMAGICOS11.0.8_NP05J_EU`, and 2026-10-17 return-to-stock guide `#4805318`):
 - The **stock ABL** does **not** expose `fastboot flashing unlock` or `fastboot flashing lock`.
-- Bootloader lock state is stored in `devinfo`. Community unlock procedures rely on an engineering/userdebug ABL flashed over EDL, which carries real brick/anti-rollback risk.
-- **This repository does NOT recommend unlocking the bootloader or flashing modified images.** Always respect Qualcomm anti-rollback (ARB), never relock the bootloader while any modified partition is present, and never flash device-unique partitions from another unit's dump.
+- Bootloader lock state is stored in `devinfo`. Community unlock procedures operate locally over Qualcomm EDL (9008) using the NP05J firehose programmer (`devprg_NP05J.melf` / `firehose.melf`, no paid server auth or paid `signed ztecfg` required) with an engineering/unlock ABL (`abl_unlock.elf`) and a temporary `gpt_main4` rename (`vbmeta_a/b` -> `xbmeta_a/b`, `pvmfw_a/b` -> `xvmfw_a/b`), followed by restoring the backup and factory resetting (wipes user data).
+- **`REDMAGICOS11.0.8_NP05J_EU` (Android 16) verification (2026-12-22 XDA report, `#4791395` post `#49`):**
+  - Confirmed working on exact build `REDMAGICOS11.0.8_NP05J_EU`.
+  - No anti-rollback (ARB) block observed when booting the mid-2025 `abl_unlock.elf` on `11.0.8`.
+  - Live `gpt_main4` partition offsets and sizes on `11.0.8` match `10.5.15`.
+  - **EDL entry caveat on `11.0.8`:** `fastboot reboot edl` / `fastboot oem edl` do not work from `fastbootd`, and the 3-button combo can loop back to `fastbootd`. Reliable EDL entry: unplug USB, select **Power off** in the red bootloader menu (Vol +/- and Power), wait until the display is completely off, then hold **Vol+ and Vol-** while plugging in USB to enter Qualcomm 9008.
+- **Side effects & relock warning:** Unlocking breaks Play Integrity / TEE key attestation (Widevine L1 remains intact while stock vendor/`persist` stay untouched). **Never relock the bootloader while any modified partition is present** — return-to-stock relocking requires full stock firmware first, locking via engineering ABL, then writing stock `abl` back over EDL. Never flash device-unique partitions from another unit's dump.
 
 ---
 
